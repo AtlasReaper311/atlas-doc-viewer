@@ -61,9 +61,44 @@ function usesPublishGate(text) {
   );
 }
 
+const PUBLISH_GATE = "d1b1b308301c1413788a201bbcc128e117495f8d";
+
+function checksPassedJob(text) {
+  const start = text.search(/^ {2}checks-passed:/m);
+  if (start < 0) {
+    return "";
+  }
+  const rest = text.slice(start);
+  const boundary = rest.slice(1).search(/\n {2}[a-z0-9-]/);
+  return boundary < 0 ? rest : rest.slice(0, boundary + 1);
+}
+
+// A valid explicit publish is workflow_dispatch on main, with the waiting
+// gate. The wait is not attached to a push. Any other decision refuses.
+function explicitPublishAllowed(text) {
+  if (!starts(text, "workflow_dispatch", "main") || starts(text, "push", "main")) {
+    return false;
+  }
+  const jobsAt = text.indexOf("\njobs:\n");
+  if (jobsAt < 0 || /^ {2}push:/m.test(text.slice(0, jobsAt))) {
+    return false;
+  }
+  const job = checksPassedJob(text);
+  return (
+    job.includes("require_publish_checks.py") &&
+    job.includes(`ref: ${PUBLISH_GATE}`) &&
+    /^ {4}timeout-minutes: 35$/m.test(job) &&
+    job.includes('ATLAS_PUBLISH_WAIT_SECONDS: "1800"') &&
+    job.includes('ATLAS_PUBLISH_POLL_SECONDS: "15"') &&
+    job.includes("steps.decide.outputs.decision != 'publish'") &&
+    job.includes("exit 1")
+  );
+}
+
 test("a valid production publish is allowed", () => {
   assert.equal(starts(source, "workflow_dispatch", "main"), true);
   assert.equal(usesPublishGate(source), true);
+  assert.equal(explicitPublishAllowed(source), true);
 });
 
 test("a push to main is refused", () => {
@@ -88,4 +123,39 @@ test("a push-to-main workflow is detected", () => {
   ].join("\n");
   assert.equal(starts(invalid, "push", "main"), true);
   assert.equal(starts(source, "push", "main"), false);
+});
+
+test("an invalid publish is refused", () => {
+  const pushMain = [
+    "on:",
+    "  push:",
+    "    branches: [main]",
+    "jobs:",
+    "  checks-passed:",
+    "    timeout-minutes: 35",
+    "    steps:",
+    "      - name: Check out publish gate",
+    `        ref: ${PUBLISH_GATE}`,
+    "      - name: Decide whether production can publish",
+    "        env:",
+    '          ATLAS_PUBLISH_WAIT_SECONDS: "1800"',
+    "        run: python3 .atlas-publish-gate/scripts/require_publish_checks.py",
+    "      - name: Block a publish whose checks have not passed",
+    "        if: ${{ steps.decide.outputs.decision != 'publish' }}",
+    "        run: exit 1",
+    "",
+  ].join("\n");
+  const staleGate = source
+    .replace(PUBLISH_GATE, "c129326d68fcec0481eb475c4b101d6a3ffe7eb7")
+    .replace("timeout-minutes: 35", "timeout-minutes: 10")
+    .replace('          ATLAS_PUBLISH_WAIT_SECONDS: "1800"\n', "");
+  const missingWait = source.replace('          ATLAS_PUBLISH_WAIT_SECONDS: "1800"\n', "");
+
+  assert.equal(explicitPublishAllowed(source), true);
+  assert.equal(explicitPublishAllowed(pushMain), false);
+  assert.equal(starts(pushMain, "push", "main"), true);
+  assert.equal(explicitPublishAllowed(staleGate), false);
+  assert.equal(starts(staleGate, "workflow_dispatch", "main"), true);
+  assert.equal(explicitPublishAllowed(missingWait), false);
+  assert.equal(starts(missingWait, "workflow_dispatch", "main"), true);
 });
