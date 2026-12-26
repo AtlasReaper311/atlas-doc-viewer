@@ -57,9 +57,10 @@ jobs:
   deploy:
     needs: [checks-passed]
     if: ${{ github.event_name == 'workflow_dispatch' }}
-    uses: AtlasReaper311/atlas-infra/.github/workflows/validate-static.yml@9e09c7f195fab8b1a695818a3350847328dede0c # atlas-infra Pages artifact boundary (wrangler 4.116.0)
+    uses: AtlasReaper311/atlas-infra/.github/workflows/validate-static.yml@f3648851dca573ee735a685025cfc4d96ef138ff # atlas-infra publish gate and Pages artifact boundary
     with:
       project_name: atlas-doc-viewer
       site_label: cv.atlas-systems.uk
       inject_build_meta: false
+      caller_event: ${{ github.event_name }}
     secrets: inherit
