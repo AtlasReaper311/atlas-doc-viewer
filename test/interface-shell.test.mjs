@@ -94,8 +94,8 @@ test("Pages headers constrain the document surface while permitting same-origin 
   assert.doesNotMatch(headers, /fonts\.(?:googleapis|gstatic)\.com/);
 });
 
-test("desktop header uses the canonical five-route order", () => {
-  const routes = ["/work/", "/writing/", "/lab/", "/systems/", "/about/"];
+test("desktop header uses the canonical six-route order", () => {
+  const routes = ["/work/", "/writing/", "/lab/", "/ai/", "/systems/", "/about/"];
   let previous = -1;
   for (const route of routes) {
     const position = html.indexOf(`https://atlas-systems.uk${route}`);
