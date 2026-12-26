@@ -51,3 +51,9 @@
     min-height: 520px;
   }
 }
+
+/* The mobile bar carries six routes (Work, Writing, Lab, AI, Systems, About). */
+@media (max-width: 767px) {
+  .atlas-bottom-nav { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .atlas-bottom-nav a { padding-inline: 2px; }
+}
